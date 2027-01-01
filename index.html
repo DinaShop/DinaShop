@@ -308,7 +308,7 @@ footer strong {
   async function loadProducts(){
     const {data,error}=await db.from('produits').select('id,nom,description,prix,image_url,actif,stripe_price_id').eq('actif',true).order('created_at',{ascending:false});
     if(error){grid.textContent='Les produits ne peuvent pas être chargés pour le moment.';console.error(error);return;}
-    catalog=data||[];showProducts(catalog);
+    catalog=data||[];\n    // Rafraîchir les articles déjà présents dans le panier avec les données actuelles de Supabase.\n    for(const product of catalog){const key=String(product.id);const existing=cart.get(key);if(existing)cart.set(key,{...existing,...product,qty:existing.qty});}\n    drawCart();\n    showProducts(catalog);
   }
   checkout.addEventListener('click',async()=>{
     const lines=[...cart.values()];
