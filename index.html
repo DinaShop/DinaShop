@@ -218,23 +218,8 @@ footer strong {
 
 <section class="collection" id="nouveautes">
   <h2>Les nouveautés</h2>
-  <p class="intro">
-    Découvrez l'univers DinaShop
-  </p>
-
-  <div class="products">
-    <div class="product">
-      <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=600" alt="Look féminin">
-      <h3>Sélection DinaShop</h3>
-      <p>Nouvelle collection</p>
-    </div>
-
-    <div class="product">
-      <img src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=600" alt="Look tendance">
-      <h3>Look tendance</h3>
-      <p>Nouvelle collection</p>
-    </div>
-  </div>
+  <p class="intro">Découvrez les vêtements ajoutés à la boutique</p>
+  <div class="products" id="real-products"><p>Chargement des produits…</p></div>
 </section>
 
 <footer>
@@ -244,5 +229,85 @@ footer strong {
   <p>© 2026 DinaShop - Tous droits réservés</p>
 </footer>
 
-<button class="cart-launch" id="cart-open">Panier (<span id="cart-count">0</span>)</button><aside class="cart-panel" id="cart-panel" role="dialog" aria-modal="true"><div class="cart-head"><h2>Mon panier</h2><button class="cart-close" id="cart-close">×</button></div><div id="cart-items">Ton panier est vide.</div><div class="cart-total"><span>Total</span><span id="cart-total">0,00 €</span></div><button class="cart-checkout" id="cart-checkout" disabled>PASSER COMMANDE</button><p class="cart-note" id="cart-note">Le paiement Stripe sera activé après l'ajout des vrais prix et références des vêtements. Aucun paiement n'est possible pour le moment.</p></aside><script>(function(){const products=[{id:"demo1",name:"Sélection DinaShop",image:"https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=600"},{id:"demo2",name:"Look tendance",image:"https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=600"}];const cart=new Map(JSON.parse(localStorage.getItem("dinashop-cart")||"[]")),panel=document.getElementById("cart-panel"),items=document.getElementById("cart-items"),total=document.getElementById("cart-total"),checkout=document.getElementById("cart-checkout");document.getElementById("cart-open").onclick=()=>panel.classList.add("open");document.getElementById("cart-close").onclick=()=>panel.classList.remove("open");document.querySelectorAll(".product").forEach((el,i)=>{const p=products[i];if(!p)return;const wrap=document.createElement("div");wrap.className="product-actions";const b=document.createElement("button");b.textContent="Ajouter au panier";b.onclick=()=>{const v=cart.get(p.id)||{...p,qty:0};v.qty=Math.min(10,v.qty+1);cart.set(p.id,v);draw();panel.classList.add("open")};wrap.append(b);el.append(wrap)});function draw(){localStorage.setItem("dinashop-cart",JSON.stringify([...cart.entries()]));const a=[...cart.values()];document.getElementById("cart-count").textContent=a.reduce((s,p)=>s+p.qty,0);items.innerHTML=a.length?a.map(p=>'<div class="cart-line"><img src="'+p.image+'" alt=""><div><strong>'+p.name+'</strong><p>Prix à définir</p><button data-minus="'+p.id+'">−</button>'+p.qty+'<button data-plus="'+p.id+'">+</button><button data-del="'+p.id+'">Supprimer</button></div></div>').join(""):"Ton panier est vide.";total.textContent=a.length?"Prix à définir":"0,00 €";checkout.disabled=true}items.onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.plus||b.dataset.minus||b.dataset.del,p=cart.get(id);if(!p)return;if(b.dataset.del)cart.delete(id);else if(b.dataset.plus)p.qty=Math.min(10,p.qty+1);else if(--p.qty<=0)cart.delete(id);draw()};draw()})();</script></body>
-</html>
+<button class="cart-launch" id="cart-open">Panier (<span id="cart-count">0</span>)</button>
+<aside class="cart-panel" id="cart-panel" role="dialog" aria-modal="true">
+  <div class="cart-head"><h2>Mon panier</h2><button class="cart-close" id="cart-close" aria-label="Fermer">×</button></div>
+  <div id="cart-items">Ton panier est vide.</div>
+  <div class="cart-total"><span>Total</span><span id="cart-total">0,00 €</span></div>
+  <button class="cart-checkout" id="cart-checkout" disabled>PASSER COMMANDE</button>
+  <p class="cart-note" id="cart-note">Le paiement en ligne sera activé lorsque Stripe sera configuré.</p>
+</aside>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script>
+(function(){
+  const db=window.supabase.createClient(window.DINASHOP_SUPABASE_URL,window.DINASHOP_SUPABASE_PUBLISHABLE_KEY);
+  const grid=document.getElementById('real-products');
+  const panel=document.getElementById('cart-panel');
+  const items=document.getElementById('cart-items');
+  const total=document.getElementById('cart-total');
+  const checkout=document.getElementById('cart-checkout');
+  let catalog=[];
+  let cart=new Map();
+  try{cart=new Map(JSON.parse(localStorage.getItem('dinashop-cart')||'[]'));}catch(e){cart=new Map();}
+  document.getElementById('cart-open').onclick=()=>panel.classList.add('open');
+  document.getElementById('cart-close').onclick=()=>panel.classList.remove('open');
+
+  function euro(value){return Number(value).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});}
+  function saveCart(){localStorage.setItem('dinashop-cart',JSON.stringify([...cart.entries()]));}
+  function drawCart(){
+    saveCart();
+    const lines=[...cart.values()];
+    document.getElementById('cart-count').textContent=lines.reduce((s,p)=>s+p.qty,0);
+    items.replaceChildren();
+    if(!lines.length){items.textContent='Ton panier est vide.';total.textContent=euro(0);checkout.disabled=true;return;}
+    let sum=0;
+    lines.forEach(p=>{
+      sum+=Number(p.prix)*p.qty;
+      const line=document.createElement('div');line.className='cart-line';
+      if(p.image_url){const img=document.createElement('img');img.src=p.image_url;img.alt=p.nom;line.appendChild(img);}
+      const info=document.createElement('div');
+      const name=document.createElement('strong');name.textContent=p.nom;
+      const price=document.createElement('p');price.textContent=euro(p.prix)+' l’unité';
+      const controls=document.createElement('p');
+      const minus=document.createElement('button');minus.textContent='−';minus.onclick=()=>changeQty(p.id,-1);
+      const qty=document.createElement('span');qty.textContent=' '+p.qty+' ';
+      const plus=document.createElement('button');plus.textContent='+';plus.onclick=()=>changeQty(p.id,1);
+      const remove=document.createElement('button');remove.textContent='Supprimer';remove.onclick=()=>{cart.delete(String(p.id));drawCart();};
+      controls.append(minus,qty,plus,remove);info.append(name,price,controls);line.appendChild(info);items.appendChild(line);
+    });
+    total.textContent=euro(sum);
+    checkout.disabled=true;
+  }
+  function changeQty(id,delta){
+    const p=cart.get(String(id));if(!p)return;
+    p.qty+=delta;if(p.qty<=0)cart.delete(String(id));else p.qty=Math.min(10,p.qty);
+    drawCart();
+  }
+  function addToCart(p){
+    const key=String(p.id);const old=cart.get(key);
+    cart.set(key,{...p,qty:Math.min(10,(old?.qty||0)+1)});
+    drawCart();panel.classList.add('open');
+  }
+  function showProducts(products){
+    grid.replaceChildren();
+    if(!products.length){const note=document.createElement('p');note.textContent='La collection arrive bientôt. Aucun vêtement n’est encore publié.';grid.appendChild(note);return;}
+    products.forEach(p=>{
+      const card=document.createElement('article');card.className='product';
+      if(p.image_url){const img=document.createElement('img');img.src=p.image_url;img.alt=p.nom||'Vêtement';card.appendChild(img);}
+      const name=document.createElement('h3');name.textContent=p.nom||'Vêtement';
+      const description=document.createElement('p');description.textContent=p.description||'';
+      const price=document.createElement('p');price.textContent=euro(p.prix);
+      const actions=document.createElement('div');actions.className='product-actions';
+      const button=document.createElement('button');button.textContent='Ajouter au panier';button.onclick=()=>addToCart(p);
+      actions.appendChild(button);card.append(name,description,price,actions);grid.appendChild(card);
+    });
+  }
+  async function loadProducts(){
+    const {data,error}=await db.from('produits').select('id,nom,description,prix,image_url,actif').eq('actif',true).order('created_at',{ascending:false});
+    if(error){grid.textContent='Les produits ne peuvent pas être chargés pour le moment.';console.error(error);return;}
+    catalog=data||[];showProducts(catalog);
+  }
+  drawCart();loadProducts();
+})();
+</script></body>
