@@ -7,9 +7,9 @@ module.exports = async function handler(req, res) {
   }
 
   const secretKey = process.env.STRIPE_SECRET_KEY;
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\\/$/, "");
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
   const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-  const siteUrl = (process.env.SITE_URL || "").replace(/\\/$/, "");
+  const siteUrl = (process.env.SITE_URL || "").replace(/\/$/, "");
 
   if (!secretKey || !supabaseUrl || !supabaseKey || !siteUrl) {
     return res.status(503).json({
