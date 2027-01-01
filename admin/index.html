@@ -53,7 +53,7 @@
         <input id="name" type="text" placeholder="Nom du vêtement" required>
         <input id="price" type="number" placeholder="Prix en euros" min="0" step="0.01" required>
         <textarea id="description" placeholder="Description du vêtement"></textarea>
-        <input id="image-url" type="url" placeholder="Adresse URL de la photo">
+        <input id="image-url" type="url" placeholder="Adresse URL de la photo">\n        <input id="stripe-price-id" type="text" placeholder="Identifiant du prix Stripe (price_...)">
         <button type="submit">Enregistrer le vêtement</button>
       </form>
       <p id="message" class="status" role="status"></p>
@@ -147,7 +147,7 @@
 
     async function loadProducts() {
       productsBox.textContent = 'Chargement…';
-      const { data, error } = await db.from('produits').select('id,created_at,nom,description,prix,image_url,actif').order('created_at', { ascending: false });
+      const { data, error } = await db.from('produits').select('id,created_at,nom,description,prix,image_url,actif,stripe_price_id').order('created_at', { ascending: false });
       if (error) {
         productsBox.textContent = 'Impossible de charger les produits : ' + error.message;
         return;
@@ -170,6 +170,35 @@
         title.textContent = product.nom || 'Sans nom';
         const details = document.createElement('p');
         details.textContent = Number(product.prix).toFixed(2).replace('.', ',') + ' €' + (product.description ? ' — ' + product.description : '');
+        const stripeLabel = document.createElement('label');
+        stripeLabel.textContent = 'Identifiant du prix Stripe';
+        const stripeInput = document.createElement('input');
+        stripeInput.type = 'text';
+        stripeInput.placeholder = 'price_...';
+        stripeInput.value = product.stripe_price_id || '';
+        stripeInput.setAttribute('aria-label', 'Identifiant du prix Stripe pour ' + (product.nom || 'ce vêtement'));
+        stripeInput.style.width = '100%';
+        stripeInput.style.padding = '10px';
+        stripeInput.style.margin = '8px 0';
+        const stripeSave = document.createElement('button');
+        stripeSave.type = 'button';
+        stripeSave.textContent = 'Enregistrer le prix Stripe';
+        stripeSave.addEventListener('click', async () => {
+          const value = stripeInput.value.trim();
+          if (value && !value.startsWith('price_')) {
+            showMessage('L’identifiant doit commencer par price_.');
+            return;
+          }
+          stripeSave.disabled = true;
+          const { error: stripeError } = await db.from('produits').update({ stripe_price_id: value || null }).eq('id', product.id);
+          stripeSave.disabled = false;
+          if (stripeError) {
+            showMessage('Enregistrement impossible : ' + stripeError.message);
+          } else {
+            showMessage('Identifiant Stripe enregistré pour ' + (product.nom || 'ce vêtement') + '.');
+            loadProducts();
+          }
+        });
         const state = document.createElement('p');
         state.textContent = product.actif ? 'Visible dans la boutique' : 'Masqué de la boutique';
         const toggle = document.createElement('button');
@@ -187,7 +216,7 @@
             loadProducts();
           }
         });
-        card.append(title, details, state, toggle);
+        card.append(title, details, stripeLabel, stripeInput, stripeSave, state, toggle);
         productsBox.appendChild(card);
       });
     }
@@ -225,6 +254,7 @@
         prix: Number(document.getElementById('price').value),
         description: document.getElementById('description').value.trim(),
         image_url: document.getElementById('image-url').value.trim() || null,
+        stripe_price_id: document.getElementById('stripe-price-id').value.trim() || null,
         actif: true
       };
       const { error } = await db.from('produits').insert(product);
