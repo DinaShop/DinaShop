@@ -7,13 +7,11 @@ module.exports = async function handler(req, res) {
   }
 
   const secretKey = process.env.STRIPE_SECRET_KEY;
-  const configuredPrices = (process.env.STRIPE_PRICE_IDS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const siteUrl = (process.env.SITE_URL || "").replace(/\/$/, "");
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\\/$/, "");
+  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const siteUrl = (process.env.SITE_URL || "").replace(/\\/$/, "");
 
-  if (!secretKey || !siteUrl || configuredPrices.length === 0) {
+  if (!secretKey || !supabaseUrl || !supabaseKey || !siteUrl) {
     return res.status(503).json({
       error: "Le paiement n'est pas encore configuré par la boutique."
     });
@@ -36,24 +34,47 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Le panier est vide ou invalide." });
   }
 
-  const allowed = new Set(configuredPrices);
-  const lineItems = [];
+  const quantities = new Map();
   for (const item of items) {
-    const price = item && item.priceId;
+    const id = item && String(item.productId || "");
     const quantity = Number(item && item.quantity);
-    if (
-      typeof price !== "string" ||
-      !allowed.has(price) ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 10
-    ) {
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 10 || quantities.has(id)) {
       return res.status(400).json({ error: "Article ou quantité non autorisé." });
     }
-    lineItems.push({ price, quantity });
+    quantities.set(id, quantity);
   }
 
   try {
+    const ids = [...quantities.keys()];
+    const query = ids.map((id) => '"' + id + '"').join(",");
+    const response = await fetch(
+      supabaseUrl + "/rest/v1/produits?id=in.(" + encodeURIComponent(query) + ")&actif=eq.true&select=id,nom,prix",
+      { headers: { apikey: supabaseKey, Authorization: "Bearer " + supabaseKey } }
+    );
+    if (!response.ok) {
+      console.error("Supabase product lookup failed:", response.status);
+      return res.status(502).json({ error: "Impossible de vérifier les articles. Réessaie dans un instant." });
+    }
+    const products = await response.json();
+    if (!Array.isArray(products) || products.length !== ids.length) {
+      return res.status(400).json({ error: "Un article du panier n'est plus disponible." });
+    }
+
+    const lineItems = products.map((product) => {
+      const amount = Math.round(Number(product.prix) * 100);
+      if (!Number.isSafeInteger(amount) || amount < 50 || amount > 99999999) {
+        throw new Error("Prix invalide pour un article.");
+      }
+      return {
+        quantity: quantities.get(String(product.id)),
+        price_data: {
+          currency: "eur",
+          unit_amount: amount,
+          product_data: { name: String(product.nom || "Article DinaShop").slice(0, 250) }
+        }
+      };
+    });
+
     const stripe = new Stripe(secretKey);
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
