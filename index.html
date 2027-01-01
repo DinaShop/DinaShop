@@ -306,7 +306,7 @@ footer strong {
     });
   }
   async function loadProducts(){
-    const {data,error}=await db.from('produits').select('id,nom,description,prix,image_url,actif,stripe_price_id').eq('actif',true).order('created_at',{ascending:false});
+    const {data,error}=await db.from('produits').select('id,nom,description,prix,image_url,actif').eq('actif',true).order('created_at',{ascending:false});
     if(error){grid.textContent='Les produits ne peuvent pas être chargés pour le moment.';console.error(error);return;}
     catalog=data||[];
     // Rafraîchir les articles déjà présents dans le panier avec les données actuelles de Supabase.
@@ -316,7 +316,7 @@ footer strong {
   }
   checkout.addEventListener('click',async()=>{
     const lines=[...cart.values()];
-    if(!lines.length || lines.some(p=>!p.stripe_price_id)) return;
+    if(!lines.length) return;
     checkout.disabled=true;
     checkout.textContent='Préparation du paiement…';
     document.getElementById('cart-note').textContent='';
@@ -324,7 +324,7 @@ footer strong {
       const response=await fetch('/api/create-checkout-session',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({items:lines.map(p=>({priceId:p.stripe_price_id,quantity:p.qty}))})
+        body:JSON.stringify({items:lines.map(p=>({productId:p.id,quantity:p.qty}))})
       });
       const result=await response.json();
       if(!response.ok || !result.url) throw new Error(result.error||'Le paiement n’a pas pu être préparé.');
