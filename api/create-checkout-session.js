@@ -7,8 +7,8 @@ module.exports = async function handler(req, res) {
   }
 
   const secretKey = process.env.STRIPE_SECRET_KEY;
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
-  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const supabaseUrl = (process.env.SUPABASE_URL || "https://csidbxzvbedsijwfuxye.supabase.co").replace(/\/$/, "");
+  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_6FIiWbJ_s1aFul28NKsk_Q_XoC5u_8Y";
   const siteUrl = (process.env.SITE_URL || "").replace(/\/$/, "");
 
   if (!secretKey || !supabaseUrl || !supabaseKey || !siteUrl) {
