@@ -31,6 +31,18 @@
         <input id="password" type="password" placeholder="Mot de passe Supabase" autocomplete="current-password" required>
         <button type="submit">Me connecter</button>
       </form>
+      <button id="forgot-password" class="secondary" type="button">Mot de passe oublié ?</button>
+    </section>
+
+    <section id="recovery-section" class="hidden">
+      <h3>Réinitialiser mon mot de passe</h3>
+      <p class="status">Saisis ton nouveau mot de passe pour accéder à l'administration.</p>
+      <form id="recovery-form">
+        <input id="new-password" type="password" placeholder="Nouveau mot de passe (8 caractères minimum)" minlength="8" autocomplete="new-password" required>
+        <input id="confirm-password" type="password" placeholder="Confirmer le nouveau mot de passe" minlength="8" autocomplete="new-password" required>
+        <button type="submit">Enregistrer le nouveau mot de passe</button>
+      </form>
+      <p id="recovery-message" class="status" role="status"></p>
     </section>
 
     <section id="admin-section" class="hidden">
@@ -57,6 +69,8 @@
     const db = createClient(window.DINASHOP_SUPABASE_URL, window.DINASHOP_SUPABASE_PUBLISHABLE_KEY);
     const loginSection = document.getElementById('login-section');
     const adminSection = document.getElementById('admin-section');
+    const recoverySection = document.getElementById('recovery-section');
+    const recoveryMessage = document.getElementById('recovery-message');
     const message = document.getElementById('message');
     const productsBox = document.getElementById('products');
 
@@ -69,8 +83,67 @@
     }
     function showLogin() {
       adminSection.classList.add('hidden');
+      recoverySection.classList.add('hidden');
       loginSection.classList.remove('hidden');
     }
+    function showRecovery() {
+      loginSection.classList.add('hidden');
+      adminSection.classList.add('hidden');
+      recoverySection.classList.remove('hidden');
+    }
+
+    document.getElementById('forgot-password').addEventListener('click', async () => {
+      const email = document.getElementById('email').value.trim();
+      if (!email) {
+        alert("Saisis d'abord ton adresse e-mail dans le champ Adresse e-mail.");
+        document.getElementById('email').focus();
+        return;
+      }
+      const button = document.getElementById('forgot-password');
+      button.disabled = true;
+      button.textContent = 'Envoi en cours…';
+      const { error } = await db.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + '/admin/'
+      });
+      button.disabled = false;
+      button.textContent = 'Mot de passe oublié ?';
+      if (error) {
+        alert('Envoi impossible : ' + error.message);
+      } else {
+        alert('Un e-mail de réinitialisation vient de t’être envoyé. Ouvre-le sur cet appareil, puis crée ton nouveau mot de passe sur la page qui s’affichera.');
+      }
+    });
+
+    document.getElementById('recovery-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const password = document.getElementById('new-password').value;
+      const confirmation = document.getElementById('confirm-password').value;
+      if (password !== confirmation) {
+        recoveryMessage.textContent = 'Les deux mots de passe ne correspondent pas.';
+        return;
+      }
+      const button = event.currentTarget.querySelector('button');
+      button.disabled = true;
+      button.textContent = 'Enregistrement…';
+      recoveryMessage.textContent = '';
+      const { error } = await db.auth.updateUser({ password });
+      button.disabled = false;
+      button.textContent = 'Enregistrer le nouveau mot de passe';
+      if (error) {
+        recoveryMessage.textContent = 'Modification impossible : ' + error.message;
+        return;
+      }
+      recoveryMessage.textContent = 'Mot de passe modifié. Tu peux maintenant te connecter.';
+      event.currentTarget.reset();
+      await db.auth.signOut();
+      setTimeout(showLogin, 1200);
+    });
+
+    db.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') showRecovery();
+    });
+
+    if (window.location.hash.includes('type=recovery')) showRecovery();
 
     async function loadProducts() {
       productsBox.textContent = 'Chargement…';
