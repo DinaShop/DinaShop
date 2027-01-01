@@ -1,110 +1,159 @@
-
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administration DinaShop</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f7f4ef;
-      color: #333;
-      margin: 0;
-      padding: 20px;
-    }
-    .container {
-      max-width: 650px;
-      margin: 30px auto;
-      background: white;
-      padding: 25px;
-      border-radius: 12px;
-    }
-    h1 { color: #9b8065; text-align: center; }
-    input, textarea, button {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 13px;
-      margin: 9px 0;
-      border: 1px solid #ddd;
-      border-radius: 6px;
-      font-size: 16px;
-    }
-    button {
-      background: #9b8065;
-      color: white;
-      border: 0;
-      cursor: pointer;
-    }
-    .notice {
-      background: #fff3cd;
-      padding: 12px;
-      border-radius: 6px;
-      font-size: 14px;
-    }
+    *{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#fffaf8;color:#443b39;margin:0;padding:20px}
+    .container{max-width:680px;margin:24px auto;background:#fff;padding:24px;border-radius:14px;box-shadow:0 4px 24px #6d504012}
+    h1{font-family:Georgia,serif;color:#bd9561;text-align:center}h2{color:#8e6e5c}
+    input,textarea,button{width:100%;padding:13px;margin:8px 0;border:1px solid #e5d8d1;border-radius:7px;font-size:16px}
+    button{background:#bd9561;color:white;border:0;cursor:pointer}button.secondary{background:#806e68}
+    .notice{background:#f8eeee;padding:12px;border-radius:7px;line-height:1.5}.hidden{display:none}
+    .product{padding:12px 0;border-bottom:1px solid #eee;display:flex;gap:12px;align-items:center}
+    .product img{width:72px;height:90px;object-fit:cover;border-radius:5px}.product p{margin:5px 0;color:#806e68}
+    #status{min-height:22px;color:#806e68}
   </style>
 </head>
 <body>
-  <div class="container">
+  <main class="container">
     <h1>DinaShop</h1>
-    <h2>Espace administrateur</h2>
+    <section id="login-panel">
+      <h2>Connexion administrateur</h2>
+      <p class="notice">Connecte-toi avec le compte administrateur créé dans Supabase. L’accès à la gestion des articles est réservé au compte autorisé.</p>
+      <form id="login-form">
+        <input id="email" type="email" autocomplete="username" placeholder="Adresse e-mail" required>
+        <input id="password" type="password" autocomplete="current-password" placeholder="Mot de passe" required>
+        <button type="submit">Se connecter</button>
+      </form>
+    </section>
 
-    <p class="notice">
-      Cette interface est une première version.
-      La connexion sécurisée et l'enregistrement des produits
-      dans Supabase restent à configurer.
-    </p>
+    <section id="admin-panel" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <h2>Espace administrateur</h2>
+        <button id="logout" class="secondary" style="width:auto">Déconnexion</button>
+      </div>
+      <p class="notice">Les articles enregistrés ici seront visibles sur la boutique dès qu’ils sont publiés.</p>
+      <h3>Ajouter un vêtement</h3>
+      <form id="product-form">
+        <input id="name" type="text" placeholder="Nom du vêtement" required maxlength="120">
+        <input id="price" type="number" placeholder="Prix en euros" min="0.01" step="0.01" required>
+        <textarea id="description" placeholder="Description du vêtement" rows="3"></textarea>
+        <input id="image" type="url" placeholder="Adresse de la photo (https://…)" required>
+        <button type="submit">Enregistrer le vêtement</button>
+      </form>
+      <h3>Mes produits</h3>
+      <div id="products">Chargement…</div>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
 
-    <h3>Ajouter un vêtement</h3>
-
-    <form id="productForm">
-      <input id="name" type="text"
-        placeholder="Nom du vêtement" required>
-
-      <input id="price" type="number"
-        placeholder="Prix en euros" min="0" step="0.01" required>
-
-      <textarea id="description"
-        placeholder="Description du vêtement"></textarea>
-
-      <input id="image" type="url"
-        placeholder="Adresse de la photo">
-
-      <button type="submit">Ajouter le produit</button>
-    </form>
-
-    <h3>Mes produits</h3>
-    <div id="products">Aucun produit enregistré.</div>
-  </div>
-
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    const form = document.getElementById("productForm");
-    const products = document.getElementById("products");
+    (function () {
+      const SUPABASE_URL = "https://csidbxzvbedsijwfuxye.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_6FIiWbJ_s1aFul28NKsk_Q_XoC5u_8Y";
+      const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      const loginPanel = document.getElementById("login-panel");
+      const adminPanel = document.getElementById("admin-panel");
+      const status = document.getElementById("status");
+      const productList = document.getElementById("products");
+      const form = document.getElementById("product-form");
 
-    form.addEventListener("submit", function(event) {
-      event.preventDefault();
+      function message(value) { status.textContent = value; }
+      function isAdmin(user) { return !!user && user.app_metadata && user.app_metadata.role === "admin"; }
 
-      const name = document.getElementById("name").value;
-      const price = document.getElementById("price").value;
-      const description = document.getElementById("description").value;
+      async function displaySession() {
+        const { data: { session } } = await client.auth.getSession();
+        if (!session) {
+          loginPanel.classList.remove("hidden");
+          adminPanel.classList.add("hidden");
+          return;
+        }
+        if (!isAdmin(session.user)) {
+          await client.auth.signOut();
+          loginPanel.classList.remove("hidden");
+          adminPanel.classList.add("hidden");
+          message("Ce compte n’a pas les droits administrateur.");
+          return;
+        }
+        loginPanel.classList.add("hidden");
+        adminPanel.classList.remove("hidden");
+        await loadProducts();
+      }
 
-      const item = document.createElement("div");
-      item.style.padding = "12px";
-      item.style.borderBottom = "1px solid #ddd";
+      document.getElementById("login-form").addEventListener("submit", async event => {
+        event.preventDefault();
+        message("Connexion en cours…");
+        const { error } = await client.auth.signInWithPassword({
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value
+        });
+        if (error) { message("Connexion impossible : " + error.message); return; }
+        await displaySession();
+        if (!adminPanel.classList.contains("hidden")) message("Connexion réussie.");
+      });
 
-      const title = document.createElement("strong");
-      title.textContent = name;
+      document.getElementById("logout").addEventListener("click", async () => {
+        await client.auth.signOut();
+        form.reset();
+        await displaySession();
+        message("Déconnexion effectuée.");
+      });
 
-      const details = document.createElement("p");
-      details.textContent = price + " € — " + description;
+      async function loadProducts() {
+        productList.textContent = "Chargement…";
+        const { data, error } = await client.from("produits")
+          .select("*").order("created_at", { ascending: false });
+        if (error) { productList.textContent = "Impossible de charger les produits : " + error.message; return; }
+        productList.replaceChildren();
+        if (!data || !data.length) { productList.textContent = "Aucun produit enregistré."; return; }
+        data.forEach(row => {
+          const line = document.createElement("div");
+          line.className = "product";
+          if (row.image) {
+            const img = document.createElement("img");
+            img.src = row.image; img.alt = ""; img.loading = "lazy";
+            line.append(img);
+          }
+          const info = document.createElement("div");
+          const name = document.createElement("strong");
+          name.textContent = row.Nom || "Article DinaShop";
+          const price = document.createElement("p");
+          price.textContent = Number(row.prix).toLocaleString("fr-FR", {style:"currency",currency:"EUR"});
+          const visibility = document.createElement("p");
+          visibility.textContent = row.actif ? "Publié sur la boutique" : "Non publié";
+          info.append(name, price, visibility);
+          line.append(info);
+          productList.append(line);
+        });
+      }
 
-      item.appendChild(title);
-      item.appendChild(details);
-      products.appendChild(item);
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        message("Enregistrement en cours…");
+        const { data: { user } } = await client.auth.getUser();
+        if (!isAdmin(user)) { message("Session administrateur non autorisée. Reconnecte-toi."); return; }
+        const product = {
+          Nom: document.getElementById("name").value.trim(),
+          Description: document.getElementById("description").value.trim(),
+          prix: Number(document.getElementById("price").value),
+          image: document.getElementById("image").value.trim(),
+          actif: true
+        };
+        if (!product.Nom || !Number.isFinite(product.prix) || product.prix <= 0) {
+          message("Vérifie le nom et le prix du vêtement."); return;
+        }
+        const { error } = await client.from("produits").insert(product);
+        if (error) { message("Enregistrement impossible : " + error.message); return; }
+        form.reset();
+        message("Vêtement enregistré et publié sur la boutique.");
+        await loadProducts();
+      });
 
-      form.reset();
-    });
+      displaySession().catch(error => message("Erreur de connexion : " + error.message));
+    })();
   </script>
 </body>
 </html>
