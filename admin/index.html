@@ -236,7 +236,7 @@
           button.textContent = 'Enregistrer le vêtement';
           return;
         }
-        const safeName = imageFile.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '-');
+        const safeName = imageFile.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '-');
         const imagePath = Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + safeName;
         const { error: uploadError } = await db.storage.from('product-images').upload(imagePath, imageFile, {
           cacheControl: '3600',
