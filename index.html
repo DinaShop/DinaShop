@@ -277,7 +277,9 @@ footer strong {
       controls.append(minus,qty,plus,remove);info.append(name,price,controls);line.appendChild(info);items.appendChild(line);
     });
     total.textContent=euro(sum);
-    checkout.disabled=true;
+    const missingPrice=lines.some(p=>!p.stripe_price_id);
+    checkout.disabled=missingPrice;
+    document.getElementById('cart-note').textContent=missingPrice?'Le paiement de certains articles doit encore être configuré dans l’administration.':'Paiement sécurisé par Stripe. Livraison en France métropolitaine.';
   }
   function changeQty(id,delta){
     const p=cart.get(String(id));if(!p)return;
@@ -308,6 +310,27 @@ footer strong {
     if(error){grid.textContent='Les produits ne peuvent pas être chargés pour le moment.';console.error(error);return;}
     catalog=data||[];showProducts(catalog);
   }
+  checkout.addEventListener('click',async()=>{
+    const lines=[...cart.values()];
+    if(!lines.length || lines.some(p=>!p.stripe_price_id)) return;
+    checkout.disabled=true;
+    checkout.textContent='Préparation du paiement…';
+    document.getElementById('cart-note').textContent='';
+    try{
+      const response=await fetch('/api/create-checkout-session',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({items:lines.map(p=>({priceId:p.stripe_price_id,quantity:p.qty}))})
+      });
+      const result=await response.json();
+      if(!response.ok || !result.url) throw new Error(result.error||'Le paiement n’a pas pu être préparé.');
+      window.location.href=result.url;
+    }catch(error){
+      document.getElementById('cart-note').textContent=error.message||'Une erreur est survenue. Réessaie.';
+      checkout.disabled=false;
+      checkout.textContent='PASSER COMMANDE';
+    }
+  });
   drawCart();loadProducts();
 })();
 </script></body>
