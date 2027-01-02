@@ -194,7 +194,12 @@
         address.textContent = [a.line1, a.line2, a.postal_code, a.city, a.state, a.country].filter(Boolean).join(', ') || 'Adresse de livraison non renseignée';
         const itemList = document.createElement('p');
         const articles = Array.isArray(order.articles) ? order.articles : [];
-        itemList.textContent = 'Articles : ' + (articles.map(item => (item.description || item.nom || 'Article') + ' × ' + (item.quantity || 1)).join(' ; ') || 'Détail indisponible');
+        itemList.textContent = 'Articles : ' + (articles.map(item =>
+          (item.description || item.nom || 'Article') +
+          (item.couleur ? ' · Couleur : ' + item.couleur : '') +
+          (item.taille ? ' · Taille : ' + item.taille : '') +
+          ' × ' + (item.quantity || 1)
+        ).join(' ; ') || 'Détail indisponible');
         const amount = document.createElement('p');
         amount.textContent = 'Total payé : ' + (Number(order.montant_total || 0) / 100).toLocaleString('fr-FR', {style:'currency',currency:(order.devise || 'eur').toUpperCase()});
         const payment = document.createElement('p');
