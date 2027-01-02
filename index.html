@@ -267,13 +267,13 @@ footer strong {
       const line=document.createElement('div');line.className='cart-line';
       if(p.image_url){const img=document.createElement('img');img.src=p.image_url;img.alt=p.nom;line.appendChild(img);}
       const info=document.createElement('div');
-      const name=document.createElement('strong');name.textContent=p.nom;
+      const name=document.createElement('strong');name.textContent=p.nom+' — '+[p.color,p.size].filter(Boolean).join(' / ');
       const price=document.createElement('p');price.textContent=euro(p.prix)+' l’unité';
       const controls=document.createElement('p');
-      const minus=document.createElement('button');minus.textContent='−';minus.onclick=()=>changeQty(p.id,-1);
+      const minus=document.createElement('button');minus.textContent='−';minus.onclick=()=>changeQty(p.cartKey||String(p.id),-1);
       const qty=document.createElement('span');qty.textContent=' '+p.qty+' ';
-      const plus=document.createElement('button');plus.textContent='+';plus.onclick=()=>changeQty(p.id,1);
-      const remove=document.createElement('button');remove.textContent='Supprimer';remove.onclick=()=>{cart.delete(String(p.id));drawCart();};
+      const plus=document.createElement('button');plus.textContent='+';plus.onclick=()=>changeQty(p.cartKey||String(p.id),1);
+      const remove=document.createElement('button');remove.textContent='Supprimer';remove.onclick=()=>{cart.delete(p.cartKey||String(p.id));drawCart();};
       controls.append(minus,qty,plus,remove);info.append(name,price,controls);line.appendChild(info);items.appendChild(line);
     });
     total.textContent=euro(sum);
@@ -285,9 +285,9 @@ footer strong {
     p.qty+=delta;if(p.qty<=0)cart.delete(String(id));else p.qty=Math.min(10,p.qty);
     drawCart();
   }
-  function addToCart(p){
-    const key=String(p.id);const old=cart.get(key);
-    cart.set(key,{...p,qty:Math.min(10,(old?.qty||0)+1)});
+  function addToCart(p,color,size){
+    const key=[p.id,color||'',size||''].join('::');const old=cart.get(key);
+    cart.set(key,{...p,color:color||'',size:size||'',cartKey:key,qty:Math.min(10,(old?.qty||0)+1)});
     drawCart();panel.classList.add('open');
   }
   function showProducts(products){
@@ -305,7 +305,7 @@ footer strong {
     });
   }
   async function loadProducts(){
-    const {data,error}=await db.from('produits').select('id,nom,description,prix,image_url,actif').eq('actif',true).order('created_at',{ascending:false});
+    const {data,error}=await db.from('produits').select('id,nom,description,prix,image_url,actif,categorie,couleurs,tailles').eq('actif',true).order('created_at',{ascending:false});
     if(error){grid.textContent='Les produits ne peuvent pas être chargés pour le moment.';console.error(error);return;}
     catalog=data||[];
     // Rafraîchir les articles déjà présents dans le panier avec les données actuelles de Supabase.
@@ -323,7 +323,7 @@ footer strong {
       const response=await fetch('/api/create-checkout-session',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({items:lines.map(p=>({productId:p.id,quantity:p.qty}))})
+        body:JSON.stringify({items:lines.map(p=>({productId:p.id,quantity:p.qty,color:p.color,size:p.size}))})
       });
       const result=await response.json();
       if(!response.ok || !result.url) throw new Error(result.error||'Le paiement n’a pas pu être préparé.');
