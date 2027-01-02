@@ -44,7 +44,10 @@ module.exports = async function handler(req, res) {
     if (session.payment_status !== "paid") {
       return res.status(200).json({ received: true, unpaid: true });
     }
-    const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 100 });
+    const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
+      limit: 100,
+      expand: ["data.price.product"]
+    });
     const details = session.customer_details || {};
     const shipping = session.shipping_details || {};
     const address = (shipping.address || details.address || {});
@@ -54,12 +57,21 @@ module.exports = async function handler(req, res) {
       email: details.email || session.customer_email || null,
       telephone: details.phone || null,
       adresse_livraison: address,
-      articles: (lineItems.data || []).map(item => ({
-        description: item.description || "Article DinaShop",
-        quantity: item.quantity || 1,
-        amount_total: item.amount_total || 0,
-        currency: item.currency || session.currency || "eur"
-      })),
+      articles: (lineItems.data || []).map(item => {
+        const product = item.price && item.price.product && typeof item.price.product === "object"
+          ? item.price.product
+          : {};
+        const metadata = product.metadata || {};
+        return {
+          description: item.description || "Article DinaShop",
+          product_id: metadata.product_id || null,
+          couleur: metadata.color || "",
+          taille: metadata.size || "",
+          quantity: item.quantity || 1,
+          amount_total: item.amount_total || 0,
+          currency: item.currency || session.currency || "eur"
+        };
+      }),
       montant_total: session.amount_total || 0,
       devise: session.currency || "eur",
       statut_paiement: session.payment_status,
