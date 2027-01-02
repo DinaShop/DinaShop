@@ -41,14 +41,16 @@ module.exports = async function handler(req, res) {
     if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 10 || quantities.has(id)) {
       return res.status(400).json({ error: "Article ou quantité non autorisé." });
     }
-    quantities.set(id, quantity);
+    const color = String(item.color || "");
+    const size = String(item.size || "");
+    quantities.set(id, { quantity, color, size });
   }
 
   try {
     const ids = [...quantities.keys()];
     const query = ids.map((id) => '"' + id + '"').join(",");
     const response = await fetch(
-      supabaseUrl + "/rest/v1/produits?id=in.(" + encodeURIComponent(query) + ")&actif=eq.true&select=id,nom,prix",
+      supabaseUrl + "/rest/v1/produits?id=in.(" + encodeURIComponent(query) + ")&actif=eq.true&select=id,nom,prix,couleurs,tailles",
       { headers: { apikey: supabaseKey, Authorization: "Bearer " + supabaseKey } }
     );
     if (!response.ok) {
@@ -61,16 +63,24 @@ module.exports = async function handler(req, res) {
     }
 
     const lineItems = products.map((product) => {
+      const selection = quantities.get(String(product.id));
+      const colors = Array.isArray(product.couleurs) ? product.couleurs : [];
+      const sizes = Array.isArray(product.tailles) ? product.tailles : [];
+      if ((colors.length && !colors.includes(selection.color)) ||
+          (sizes.length && !sizes.includes(selection.size))) {
+        throw new Error("La couleur ou la taille sélectionnée n’est plus disponible.");
+      }
       const amount = Math.round(Number(product.prix) * 100);
       if (!Number.isSafeInteger(amount) || amount < 50 || amount > 99999999) {
         throw new Error("Prix invalide pour un article.");
       }
       return {
-        quantity: quantities.get(String(product.id)),
+        quantity: quantities.get(String(product.id)).quantity,
         price_data: {
           currency: "eur",
           unit_amount: amount,
-          product_data: { name: String(product.nom || "Article DinaShop").slice(0, 250) }
+          product_data: { name: (String(product.nom || "Article DinaShop") +
+            " — " + [quantities.get(String(product.id)).color, quantities.get(String(product.id)).size].filter(Boolean).join(" / ")).slice(0, 250) }
         }
       };
     });
