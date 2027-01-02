@@ -78,8 +78,15 @@ module.exports = async function handler(req, res) {
         price_data: {
           currency: "eur",
           unit_amount: amount,
-          product_data: { name: (String(product.nom || "Article DinaShop") +
-            " — " + [selection.color, selection.size].filter(Boolean).join(" / ")).slice(0, 250) }
+          product_data: {
+            name: (String(product.nom || "Article DinaShop") +
+              " — " + [selection.color, selection.size].filter(Boolean).join(" / ")).slice(0, 250),
+            metadata: {
+              product_id: selection.id,
+              color: selection.color.slice(0, 200),
+              size: selection.size.slice(0, 100)
+            }
+          }
         }
       };
     });
