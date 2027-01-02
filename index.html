@@ -162,7 +162,9 @@ footer strong {
     font-size: 12px;
   }
 }
-.cart-launch{position:fixed;right:14px;top:14px;z-index:20;background:#bd9561;color:white;border:0;padding:12px 16px;border-radius:24px;cursor:pointer}.cart-panel{display:none;position:fixed;z-index:40;inset:0 0 0 auto;width:min(420px,100%);height:100dvh;overflow:auto;background:white;padding:22px;box-shadow:-4px 0 20px #0002;text-align:left}.cart-panel.open{display:block}.cart-head,.cart-total{display:flex;justify-content:space-between;align-items:center}.cart-head{margin:20px 0}.cart-close{border:0;background:none;font-size:28px}.cart-line{display:flex;gap:12px;align-items:center;border-bottom:1px solid #eee;padding:12px 0}.cart-line img{width:65px;height:80px;object-fit:cover}.cart-line button{margin:6px;border:1px solid #ddc9bd;background:white;padding:5px 9px}.cart-total{font-weight:bold;padding:20px 0}.cart-checkout,.product-actions button{background:#bd9561;color:white;border:0;padding:12px 16px;cursor:pointer}.cart-checkout{width:100%}.cart-checkout:disabled{opacity:.45}.cart-note{font-size:12px;line-height:1.5;color:#806e68;margin-top:12px}.product-actions{margin-top:12px}.product-actions label{display:block;text-align:left;font-size:12px;margin-top:8px}.product-actions select{width:100%;padding:10px;border:1px solid #e4d8d1;background:white;margin:5px 0 8px} .product-category{padding:18px 0}.product-category h2{margin-bottom:20px}.product-gallery{display:flex;flex-direction:column;gap:7px}.product-gallery-main{width:100%;height:230px;object-fit:cover;border-radius:4px}.product-thumbs{display:flex;gap:6px;overflow-x:auto}.product-thumbs button{border:1px solid #e4d8d1;background:white;padding:2px;flex:0 0 48px;cursor:pointer}.product-thumbs img{width:44px;height:54px;object-fit:cover;border-radius:2px}.product-thumbs button.selected{border:2px solid #bd9561}@media(max-width:480px){.product-gallery-main{height:190px}}</style>
+.cart-launch{position:fixed;right:14px;top:14px;z-index:20;background:#bd9561;color:white;border:0;padding:12px 16px;border-radius:24px;cursor:pointer}.cart-panel{display:none;position:fixed;z-index:40;inset:0 0 0 auto;width:min(420px,100%);height:100dvh;overflow:auto;background:white;padding:22px;box-shadow:-4px 0 20px #0002;text-align:left}.cart-panel.open{display:block}.cart-head,.cart-total{display:flex;justify-content:space-between;align-items:center}.cart-head{margin:20px 0}.cart-close{border:0;background:none;font-size:28px}.cart-line{display:flex;gap:12px;align-items:center;border-bottom:1px solid #eee;padding:12px 0}.cart-line img{width:65px;height:80px;object-fit:cover}.cart-line button{margin:6px;border:1px solid #ddc9bd;background:white;padding:5px 9px}.cart-total{font-weight:bold;padding:20px 0}.cart-checkout,.product-actions button{background:#bd9561;color:white;border:0;padding:12px 16px;cursor:pointer}.cart-checkout{width:100%}.cart-checkout:disabled{opacity:.45}.cart-note{font-size:12px;line-height:1.5;color:#806e68;margin-top:12px}.product-actions{margin-top:12px}.product-actions label{display:block;text-align:left;font-size:12px;margin-top:8px}.product-actions select{width:100%;padding:10px;border:1px solid #e4d8d1;background:white;margin:5px 0 8px} .product-category{padding:18px 0}.product-category h2{margin-bottom:20px}.product-gallery{display:flex;flex-direction:column;gap:7px}.product-gallery-main{width:100%;height:230px;object-fit:cover;border-radius:4px}.product-thumbs{display:flex;gap:6px;overflow-x:auto}.product-thumbs button{border:1px solid #e4d8d1;background:white;padding:2px;flex:0 0 48px;cursor:pointer}.product-thumbs img{width:44px;height:54px;object-fit:cover;border-radius:2px}.product-thumbs button.selected{border:2px solid #bd9561}@media(max-width:480px){.product-gallery-main{height:190px}}
+.product{cursor:pointer}.product-open{margin-top:12px;background:#bd9561;color:#fff;border:0;padding:12px 16px;width:100%;cursor:pointer}.detail-overlay{display:none;position:fixed;inset:0;z-index:60;background:#0008;padding:18px;overflow:auto;align-items:center;justify-content:center}.detail-overlay.open{display:flex}.detail-card{position:relative;background:#fffaf8;width:min(620px,100%);max-height:94dvh;overflow:auto;padding:22px;border-radius:10px;text-align:left}.detail-close{position:absolute;right:14px;top:10px;border:0;background:none;font-size:30px;color:#665453;cursor:pointer}.detail-card h2{padding-right:30px;margin:12px 0}.detail-card .detail-price{color:#bd9561;font-weight:bold;font-size:18px;margin:12px 0}.detail-card label{display:block;text-align:left;font-size:13px;margin:12px 0 5px}.detail-card select,.detail-card input{width:100%;padding:12px;border:1px solid #e4d8d1;background:white}.detail-add{width:100%;margin-top:18px;background:#bd9561;color:white;border:0;padding:14px;cursor:pointer}.detail-empty{padding:25px;text-align:center;color:#806e68}
+</style>
 </head>
 
 <body>
@@ -237,6 +239,7 @@ footer strong {
   <button class="cart-checkout" id="cart-checkout" disabled>PASSER COMMANDE</button>
   <p class="cart-note" id="cart-note">Le paiement en ligne sera activé lorsque Stripe sera configuré.</p>
 </aside>
+<div class="detail-overlay" id="detail-overlay" role="dialog" aria-modal="true" aria-labelledby="detail-name"><div class="detail-card"><button class="detail-close" id="detail-close" type="button" aria-label="Fermer">×</button><div id="detail-content"></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script>
@@ -285,10 +288,42 @@ footer strong {
     p.qty+=delta;if(p.qty<=0)cart.delete(String(id));else p.qty=Math.min(10,p.qty);
     drawCart();
   }
-  function addToCart(p,color,size){
+  function addToCart(p,color,size,quantity=1){
     const key=[p.id,color||'',size||''].join('::');const old=cart.get(key);
-    cart.set(key,{...p,color:color||'',size:size||'',cartKey:key,qty:Math.min(10,(old?.qty||0)+1)});
+    cart.set(key,{...p,color:color||'',size:size||'',cartKey:key,qty:Math.min(10,(old?.qty||0)+quantity)});
     drawCart();panel.classList.add('open');
+  }
+
+  const detailOverlay=document.getElementById('detail-overlay');
+  const detailContent=document.getElementById('detail-content');
+  document.getElementById('detail-close').onclick=()=>detailOverlay.classList.remove('open');
+  detailOverlay.addEventListener('click',event=>{if(event.target===detailOverlay)detailOverlay.classList.remove('open');});
+  function openProduct(p){
+    detailContent.replaceChildren();
+    const photos=Array.isArray(p.images)&&p.images.length?p.images:(p.image_url?[p.image_url]:[]);
+    if(photos.length){
+      const gallery=document.createElement('div');gallery.className='product-gallery';
+      const main=document.createElement('img');main.className='product-gallery-main';main.src=photos[0];main.alt=p.nom||'Vêtement';gallery.appendChild(main);
+      if(photos.length>1){const thumbs=document.createElement('div');thumbs.className='product-thumbs';photos.forEach((url,index)=>{const thumb=document.createElement('button');thumb.type='button';thumb.className=index===0?'selected':'';const image=document.createElement('img');image.src=url;image.alt='';thumb.appendChild(image);thumb.onclick=()=>{main.src=url;thumbs.querySelectorAll('button').forEach(b=>b.classList.remove('selected'));thumb.classList.add('selected');};thumbs.appendChild(thumb);});gallery.appendChild(thumbs);}
+      detailContent.appendChild(gallery);
+    }else{const empty=document.createElement('div');empty.className='detail-empty';empty.textContent='Photo non disponible';detailContent.appendChild(empty);}
+    const name=document.createElement('h2');name.id='detail-name';name.textContent=p.nom||'Vêtement';
+    const description=document.createElement('p');description.textContent=p.description||'';
+    const price=document.createElement('p');price.className='detail-price';price.textContent=euro(p.prix);
+    const colorLabel=document.createElement('label');colorLabel.textContent='Choisir la couleur';
+    const colorSelect=document.createElement('select');
+    const colors=Array.isArray(p.couleurs)?p.couleurs.filter(Boolean):[];
+    (colors.length?colors:['Non précisée']).forEach(v=>{const o=document.createElement('option');o.value=colors.length?v:'';o.textContent=v;colorSelect.appendChild(o);});
+    const sizeLabel=document.createElement('label');sizeLabel.textContent='Choisir la taille';
+    const sizeSelect=document.createElement('select');
+    const sizes=Array.isArray(p.tailles)?p.tailles.filter(Boolean):[];
+    (sizes.length?sizes:['Non précisée']).forEach(v=>{const o=document.createElement('option');o.value=sizes.length?v:'';o.textContent=v;sizeSelect.appendChild(o);});
+    const qtyLabel=document.createElement('label');qtyLabel.textContent='Quantité';
+    const qty=document.createElement('input');qty.type='number';qty.min='1';qty.max='10';qty.value='1';
+    const add=document.createElement('button');add.type='button';add.className='detail-add';add.textContent='Ajouter au panier';
+    add.onclick=()=>{addToCart(p,colorSelect.value,sizeSelect.value,Math.max(1,Math.min(10,Number(qty.value)||1)));detailOverlay.classList.remove('open');};
+    detailContent.append(name,description,price,colorLabel,colorSelect,sizeLabel,sizeSelect,qtyLabel,qty,add);
+    detailOverlay.classList.add('open');
   }
   function showProducts(products){
     grid.replaceChildren();
@@ -301,22 +336,15 @@ footer strong {
       const cards=document.createElement('div');cards.className='products';
       group.forEach(p=>{
         const card=document.createElement('article');card.className='product';
-        const photoList=Array.isArray(p.images)&&p.images.length?p.images:(p.image_url?[p.image_url]:[]);\n        if(photoList.length){\n          const gallery=document.createElement('div');gallery.className='product-gallery';\n          const main=document.createElement('img');main.className='product-gallery-main';main.src=photoList[0];main.alt=p.nom||'Vêtement';gallery.appendChild(main);\n          if(photoList.length>1){const thumbs=document.createElement('div');thumbs.className='product-thumbs';photoList.forEach((url,index)=>{const thumb=document.createElement('button');thumb.type='button';thumb.className=index===0?'selected':'';thumb.setAttribute('aria-label','Afficher la photo '+(index+1));const image=document.createElement('img');image.src=url;image.alt='';thumb.appendChild(image);thumb.onclick=()=>{main.src=url;thumbs.querySelectorAll('button').forEach(b=>b.classList.remove('selected'));thumb.classList.add('selected');};thumbs.appendChild(thumb);});gallery.appendChild(thumbs);}\n          card.appendChild(gallery);\n        }
+        const photos=Array.isArray(p.images)&&p.images.length?p.images:(p.image_url?[p.image_url]:[]);
+        if(photos.length){const img=document.createElement('img');img.src=photos[0];img.alt=p.nom||'Vêtement';img.loading='lazy';card.appendChild(img);}
         const name=document.createElement('h3');name.textContent=p.nom||'Vêtement';
         const description=document.createElement('p');description.textContent=p.description||'';
         const price=document.createElement('p');price.textContent=euro(p.prix);
-        const colorLabel=document.createElement('label');colorLabel.textContent='Couleur';
-        const colorSelect=document.createElement('select');
-        const colors=Array.isArray(p.couleurs)?p.couleurs:[];
-        (colors.length?colors:['Non précisée']).forEach(v=>{const o=document.createElement('option');o.value=colors.length?v:'';o.textContent=v;colorSelect.appendChild(o);});
-        const sizeLabel=document.createElement('label');sizeLabel.textContent='Taille';
-        const sizeSelect=document.createElement('select');
-        const sizes=Array.isArray(p.tailles)?p.tailles:[];
-        (sizes.length?sizes:['Non précisée']).forEach(v=>{const o=document.createElement('option');o.value=sizes.length?v:'';o.textContent=v;sizeSelect.appendChild(o);});
-        const actions=document.createElement('div');actions.className='product-actions';
-        const button=document.createElement('button');button.textContent='Ajouter au panier';button.onclick=()=>addToCart(p,colorSelect.value,sizeSelect.value);
-        actions.append(colorLabel,colorSelect,sizeLabel,sizeSelect,button);
-        card.append(name,description,price,actions);cards.appendChild(card);
+        const button=document.createElement('button');button.type='button';button.className='product-open';button.textContent='Voir le vêtement et choisir';
+        button.onclick=()=>openProduct(p);
+        card.addEventListener('click',event=>{if(event.target!==button)openProduct(p);});
+        card.append(name,description,price,button);cards.appendChild(card);
       });
       section.append(heading,cards);grid.appendChild(section);
     });
