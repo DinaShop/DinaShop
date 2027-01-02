@@ -48,6 +48,12 @@
     <section id="admin-section" class="hidden">
       <p id="signed-in" class="status"></p>
       <button id="logout" class="secondary" type="button">Me déconnecter</button>
+      <section id="orders-section" style="margin:24px 0;padding:16px;border:1px solid #eee1dc;border-radius:8px">
+        <h3>Mes commandes</h3>
+        <p class="status">Les commandes apparaîtront ici après confirmation du paiement par Stripe.</p>
+        <button id="refresh-orders" class="secondary" type="button">Actualiser les commandes</button>
+        <div id="orders-list">Chargement des commandes…</div>
+      </section>
       <h3>Ajouter un vêtement</h3>
       <form id="product-form">
         <input id="name" type="text" placeholder="Nom du vêtement" required>
@@ -92,6 +98,7 @@
       adminSection.classList.remove('hidden');
       document.getElementById('signed-in').textContent = 'Connectée : ' + user.email;
       loadProducts();
+      loadOrders();
     }
     function showLogin() {
       adminSection.classList.add('hidden');
@@ -156,6 +163,69 @@
     });
 
     if (window.location.hash.includes('type=recovery')) showRecovery();
+
+    async function loadOrders() {
+      const box = document.getElementById('orders-list');
+      if (!box) return;
+      box.textContent = 'Chargement des commandes…';
+      const { data, error } = await db.from('commandes')
+        .select('id,created_at,nom_client,email,telephone,adresse_livraison,articles,montant_total,devise,statut_paiement,statut_commande')
+        .order('created_at', { ascending: false });
+      if (error) {
+        box.textContent = 'Impossible de charger les commandes : ' + error.message;
+        return;
+      }
+      box.replaceChildren();
+      if (!data || !data.length) {
+        box.textContent = 'Aucune commande confirmée pour le moment.';
+        return;
+      }
+      data.forEach(order => {
+        const card = document.createElement('article');
+        card.className = 'product';
+        const title = document.createElement('strong');
+        title.textContent = 'Commande du ' + new Date(order.created_at).toLocaleString('fr-FR');
+        const details = document.createElement('p');
+        details.textContent = (order.nom_client || 'Cliente non renseignée') +
+          (order.email ? ' · ' + order.email : '') +
+          (order.telephone ? ' · ' + order.telephone : '');
+        const address = document.createElement('p');
+        const a = order.adresse_livraison || {};
+        address.textContent = [a.line1, a.line2, a.postal_code, a.city, a.state, a.country].filter(Boolean).join(', ') || 'Adresse de livraison non renseignée';
+        const itemList = document.createElement('p');
+        const articles = Array.isArray(order.articles) ? order.articles : [];
+        itemList.textContent = 'Articles : ' + (articles.map(item => (item.description || item.nom || 'Article') + ' × ' + (item.quantity || 1)).join(' ; ') || 'Détail indisponible');
+        const amount = document.createElement('p');
+        amount.textContent = 'Total payé : ' + (Number(order.montant_total || 0) / 100).toLocaleString('fr-FR', {style:'currency',currency:(order.devise || 'eur').toUpperCase()});
+        const payment = document.createElement('p');
+        payment.textContent = 'Paiement : ' + (order.statut_paiement || 'inconnu');
+        const statusLabel = document.createElement('label');
+        statusLabel.textContent = 'État de la commande';
+        const status = document.createElement('select');
+        ['À préparer','En préparation','Expédiée','Annulée'].forEach(value => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          if ((order.statut_commande || 'À préparer') === value) option.selected = true;
+          status.appendChild(option);
+        });
+        status.addEventListener('change', async () => {
+          status.disabled = true;
+          const { error: updateError } = await db.from('commandes').update({statut_commande:status.value}).eq('id', order.id);
+          status.disabled = false;
+          if (updateError) {
+            alert('Mise à jour impossible : ' + updateError.message);
+            status.value = order.statut_commande || 'À préparer';
+          } else {
+            order.statut_commande = status.value;
+          }
+        });
+        card.append(title, details, address, itemList, amount, payment, statusLabel, status);
+        box.appendChild(card);
+      });
+    }
+
+    document.getElementById('refresh-orders').addEventListener('click', loadOrders);
 
     async function loadProducts() {
       productsBox.textContent = 'Chargement…';
