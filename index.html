@@ -162,7 +162,7 @@ footer strong {
     font-size: 12px;
   }
 }
-.cart-launch{position:fixed;right:14px;top:14px;z-index:20;background:#bd9561;color:white;border:0;padding:12px 16px;border-radius:24px;cursor:pointer}.cart-panel{display:none;position:fixed;z-index:40;inset:0 0 0 auto;width:min(420px,100%);height:100dvh;overflow:auto;background:white;padding:22px;box-shadow:-4px 0 20px #0002;text-align:left}.cart-panel.open{display:block}.cart-head,.cart-total{display:flex;justify-content:space-between;align-items:center}.cart-head{margin:20px 0}.cart-close{border:0;background:none;font-size:28px}.cart-line{display:flex;gap:12px;align-items:center;border-bottom:1px solid #eee;padding:12px 0}.cart-line img{width:65px;height:80px;object-fit:cover}.cart-line button{margin:6px;border:1px solid #ddc9bd;background:white;padding:5px 9px}.cart-total{font-weight:bold;padding:20px 0}.cart-checkout,.product-actions button{background:#bd9561;color:white;border:0;padding:12px 16px;cursor:pointer}.cart-checkout{width:100%}.cart-checkout:disabled{opacity:.45}.cart-note{font-size:12px;line-height:1.5;color:#806e68;margin-top:12px}.product-actions{margin-top:12px}</style>
+.cart-launch{position:fixed;right:14px;top:14px;z-index:20;background:#bd9561;color:white;border:0;padding:12px 16px;border-radius:24px;cursor:pointer}.cart-panel{display:none;position:fixed;z-index:40;inset:0 0 0 auto;width:min(420px,100%);height:100dvh;overflow:auto;background:white;padding:22px;box-shadow:-4px 0 20px #0002;text-align:left}.cart-panel.open{display:block}.cart-head,.cart-total{display:flex;justify-content:space-between;align-items:center}.cart-head{margin:20px 0}.cart-close{border:0;background:none;font-size:28px}.cart-line{display:flex;gap:12px;align-items:center;border-bottom:1px solid #eee;padding:12px 0}.cart-line img{width:65px;height:80px;object-fit:cover}.cart-line button{margin:6px;border:1px solid #ddc9bd;background:white;padding:5px 9px}.cart-total{font-weight:bold;padding:20px 0}.cart-checkout,.product-actions button{background:#bd9561;color:white;border:0;padding:12px 16px;cursor:pointer}.cart-checkout{width:100%}.cart-checkout:disabled{opacity:.45}.cart-note{font-size:12px;line-height:1.5;color:#806e68;margin-top:12px}.product-actions{margin-top:12px}.product-actions label{display:block;text-align:left;font-size:12px;margin-top:8px}.product-actions select{width:100%;padding:10px;border:1px solid #e4d8d1;background:white;margin:5px 0 8px}.product-category{padding:18px 0}.product-category h2{margin-bottom:20px}</style>
 </head>
 
 <body>
@@ -293,15 +293,32 @@ footer strong {
   function showProducts(products){
     grid.replaceChildren();
     if(!products.length){const note=document.createElement('p');note.textContent='La collection arrive bientôt. Aucun vêtement n’est encore publié.';grid.appendChild(note);return;}
-    products.forEach(p=>{
-      const card=document.createElement('article');card.className='product';
-      if(p.image_url){const img=document.createElement('img');img.src=p.image_url;img.alt=p.nom||'Vêtement';card.appendChild(img);}
-      const name=document.createElement('h3');name.textContent=p.nom||'Vêtement';
-      const description=document.createElement('p');description.textContent=p.description||'';
-      const price=document.createElement('p');price.textContent=euro(p.prix);
-      const actions=document.createElement('div');actions.className='product-actions';
-      const button=document.createElement('button');button.textContent='Ajouter au panier';button.onclick=()=>addToCart(p);
-      actions.appendChild(button);card.append(name,description,price,actions);grid.appendChild(card);
+    const groups=new Map();
+    products.forEach(p=>{const category=p.categorie||'Autres';if(!groups.has(category))groups.set(category,[]);groups.get(category).push(p);});
+    groups.forEach((group,category)=>{
+      const section=document.createElement('section');section.className='product-category';
+      const heading=document.createElement('h2');heading.textContent=category;
+      const cards=document.createElement('div');cards.className='products';
+      group.forEach(p=>{
+        const card=document.createElement('article');card.className='product';
+        if(p.image_url){const img=document.createElement('img');img.src=p.image_url;img.alt=p.nom||'Vêtement';card.appendChild(img);}
+        const name=document.createElement('h3');name.textContent=p.nom||'Vêtement';
+        const description=document.createElement('p');description.textContent=p.description||'';
+        const price=document.createElement('p');price.textContent=euro(p.prix);
+        const colorLabel=document.createElement('label');colorLabel.textContent='Couleur';
+        const colorSelect=document.createElement('select');
+        const colors=Array.isArray(p.couleurs)?p.couleurs:[];
+        (colors.length?colors:['Non précisée']).forEach(v=>{const o=document.createElement('option');o.value=colors.length?v:'';o.textContent=v;colorSelect.appendChild(o);});
+        const sizeLabel=document.createElement('label');sizeLabel.textContent='Taille';
+        const sizeSelect=document.createElement('select');
+        const sizes=Array.isArray(p.tailles)?p.tailles:[];
+        (sizes.length?sizes:['Non précisée']).forEach(v=>{const o=document.createElement('option');o.value=sizes.length?v:'';o.textContent=v;sizeSelect.appendChild(o);});
+        const actions=document.createElement('div');actions.className='product-actions';
+        const button=document.createElement('button');button.textContent='Ajouter au panier';button.onclick=()=>addToCart(p,colorSelect.value,sizeSelect.value);
+        actions.append(colorLabel,colorSelect,sizeLabel,sizeSelect,button);
+        card.append(name,description,price,actions);cards.appendChild(card);
+      });
+      section.append(heading,cards);grid.appendChild(section);
     });
   }
   async function loadProducts(){
@@ -309,7 +326,7 @@ footer strong {
     if(error){grid.textContent='Les produits ne peuvent pas être chargés pour le moment.';console.error(error);return;}
     catalog=data||[];
     // Rafraîchir les articles déjà présents dans le panier avec les données actuelles de Supabase.
-    for(const product of catalog){const key=String(product.id);const existing=cart.get(key);if(existing)cart.set(key,{...existing,...product,qty:existing.qty});}
+    for(const existing of cart.values()){const product=catalog.find(p=>String(p.id)===String(existing.id));if(product)Object.assign(existing,product,{qty:existing.qty,color:existing.color,size:existing.size,cartKey:existing.cartKey});}
     drawCart();
     showProducts(catalog);
   }
