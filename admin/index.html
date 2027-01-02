@@ -54,7 +54,7 @@
         <button id="refresh-orders" class="secondary" type="button">Actualiser les commandes</button>
         <div id="orders-list">Chargement des commandes…</div>
       </section>
-      <h3>Ajouter un vêtement</h3>
+      <h3 id="product-form-title">Ajouter un vêtement</h3>
       <form id="product-form">
         <input id="name" type="text" placeholder="Nom du vêtement" required>
         <input id="price" type="number" placeholder="Prix en euros" min="0" step="0.01" required>
@@ -72,7 +72,8 @@
         <label for="image-file">Photos du vêtement (tu peux en sélectionner plusieurs)</label>
         <input id="image-file" type="file" accept="image/*" multiple>
         <p class="status">La première photo sera la photo principale. Tu peux ajouter les vues de face, de dos et les détails.</p>
-        <button type="submit">Enregistrer le vêtement</button>
+        <button id="save-product" type="submit">Enregistrer le vêtement</button>
+        <button id="cancel-edit" class="secondary hidden" type="button">Annuler la modification</button>
       </form>
       <p id="message" class="status" role="status"></p>
       <h3>Mes produits</h3>
@@ -91,6 +92,20 @@
     const recoveryMessage = document.getElementById('recovery-message');
     const message = document.getElementById('message');
     const productsBox = document.getElementById('products');
+    let editingProductId = null;
+    let editingProduct = null;
+
+    function resetProductForm() {
+      editingProductId = null;
+      editingProduct = null;
+      document.getElementById('product-form').reset();
+      document.getElementById('product-form-title').textContent = 'Ajouter un vêtement';
+      document.getElementById('save-product').textContent = 'Enregistrer le vêtement';
+      document.getElementById('cancel-edit').classList.add('hidden');
+      document.getElementById('image-file').required = false;
+    }
+
+    document.getElementById('cancel-edit').addEventListener('click', resetProductForm);
 
     function showMessage(text) { message.textContent = text; }
     function showAdmin(user) {
@@ -278,6 +293,26 @@
             loadProducts();
           }
         });
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'secondary';
+        edit.textContent = 'Modifier';
+        edit.addEventListener('click', () => {
+          editingProductId = product.id;
+          editingProduct = product;
+          document.getElementById('product-form-title').textContent = 'Modifier le vêtement';
+          document.getElementById('name').value = product.nom || '';
+          document.getElementById('price').value = product.prix ?? '';
+          document.getElementById('category').value = product.categorie || 'Autres';
+          document.getElementById('colors').value = Array.isArray(product.couleurs) ? product.couleurs.join(', ') : '';
+          document.getElementById('sizes').value = Array.isArray(product.tailles) ? product.tailles.join(', ') : '';
+          document.getElementById('description').value = product.description || '';
+          document.getElementById('image-file').value = '';
+          document.getElementById('save-product').textContent = 'Enregistrer les modifications';
+          document.getElementById('cancel-edit').classList.remove('hidden');
+          showMessage('Modifie les informations souhaitées. Sans nouvelle photo sélectionnée, les photos actuelles seront conservées.');
+          document.getElementById('product-form-title').scrollIntoView({behavior:'smooth',block:'start'});
+        });
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'danger';
@@ -297,7 +332,7 @@
             loadProducts();
           }
         });
-        card.append(title, details, state, toggle, remove);
+        card.append(title, details, state, toggle, edit, remove);
         productsBox.appendChild(card);
       });
     }
@@ -326,7 +361,7 @@
 
     document.getElementById('product-form').addEventListener('submit', async event => {
       event.preventDefault();
-      const button = event.currentTarget.querySelector('button');
+      const button = document.getElementById('save-product');
       button.disabled = true;
       button.textContent = 'Enregistrement…';
       showMessage('');
@@ -336,13 +371,13 @@
         if (!imageFile.type.startsWith('image/')) {
           showMessage('Choisis uniquement des fichiers image.');
           button.disabled = false;
-          button.textContent = 'Enregistrer le vêtement';
+          button.textContent = editingProductId ? 'Enregistrer les modifications' : 'Enregistrer le vêtement';
           return;
         }
         if (imageFile.size > 5 * 1024 * 1024) {
           showMessage('Chaque photo doit faire 5 Mo maximum.');
           button.disabled = false;
-          button.textContent = 'Enregistrer le vêtement';
+          button.textContent = editingProductId ? 'Enregistrer les modifications' : 'Enregistrer le vêtement';
           return;
         }
         const safeName = imageFile.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '-');
@@ -355,12 +390,15 @@
         if (uploadError) {
           showMessage('Envoi des photos impossible : ' + uploadError.message + '. Vérifie le stockage product-images dans Supabase.');
           button.disabled = false;
-          button.textContent = 'Enregistrer le vêtement';
+          button.textContent = editingProductId ? 'Enregistrer les modifications' : 'Enregistrer le vêtement';
           return;
         }
         imageUrls.push(db.storage.from('product-images').getPublicUrl(imagePath).data.publicUrl);
       }
-      const imageUrl = imageUrls[0] || null;
+      const previousImages = editingProduct
+        ? (Array.isArray(editingProduct.images) && editingProduct.images.length ? editingProduct.images : (editingProduct.image_url ? [editingProduct.image_url] : []))
+        : [];
+      const finalImages = imageFiles.length ? imageUrls : previousImages;
       const product = {
         nom: document.getElementById('name').value.trim(),
         prix: Number(document.getElementById('price').value),
@@ -368,19 +406,21 @@
         couleurs: document.getElementById('colors').value.split(',').map(v => v.trim()).filter(Boolean),
         tailles: document.getElementById('sizes').value.split(',').map(v => v.trim()).filter(Boolean),
         description: document.getElementById('description').value.trim(),
-        image_url: imageUrl,
-        images: imageUrls,
-        actif: true
+        image_url: finalImages[0] || null,
+        images: finalImages
       };
-      const { error } = await db.from('produits').insert(product);
+      const result = editingProductId
+        ? await db.from('produits').update(product).eq('id', editingProductId)
+        : await db.from('produits').insert({...product, actif:true});
       button.disabled = false;
-      button.textContent = 'Enregistrer le vêtement';
-      if (error) {
-        showMessage('Enregistrement impossible : ' + error.message + ' Vérifie notamment les autorisations RLS de la table.');
+      button.textContent = editingProductId ? 'Enregistrer les modifications' : 'Enregistrer le vêtement';
+      if (result.error) {
+        showMessage('Enregistrement impossible : ' + result.error.message + ' Vérifie notamment les autorisations RLS de la table.');
         return;
       }
-      event.currentTarget.reset();
-      showMessage('Vêtement enregistré avec ' + imageUrls.length + ' photo(s).');
+      const wasEditing = Boolean(editingProductId);
+      resetProductForm();
+      showMessage(wasEditing ? 'Les modifications du vêtement ont été enregistrées.' : 'Vêtement enregistré avec ' + finalImages.length + ' photo(s).');
       loadProducts();
     });
 
