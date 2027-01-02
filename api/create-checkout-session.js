@@ -34,20 +34,18 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Le panier est vide ou invalide." });
   }
 
-  const quantities = new Map();
+  const selections = [];
   for (const item of items) {
     const id = item && String(item.productId || "");
     const quantity = Number(item && item.quantity);
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 10 || quantities.has(id)) {
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       return res.status(400).json({ error: "Article ou quantité non autorisé." });
     }
-    const color = String(item.color || "");
-    const size = String(item.size || "");
-    quantities.set(id, { quantity, color, size });
+    selections.push({ id, quantity, color: String(item.color || ""), size: String(item.size || "") });
   }
 
   try {
-    const ids = [...quantities.keys()];
+    const ids = [...new Set(selections.map((item) => item.id))];
     const query = ids.map((id) => '"' + id + '"').join(",");
     const response = await fetch(
       supabaseUrl + "/rest/v1/produits?id=in.(" + encodeURIComponent(query) + ")&actif=eq.true&select=id,nom,prix,couleurs,tailles",
@@ -62,8 +60,9 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: "Un article du panier n'est plus disponible." });
     }
 
-    const lineItems = products.map((product) => {
-      const selection = quantities.get(String(product.id));
+    const productsById = new Map(products.map((product) => [String(product.id), product]));
+    const lineItems = selections.map((selection) => {
+      const product = productsById.get(selection.id);
       const colors = Array.isArray(product.couleurs) ? product.couleurs : [];
       const sizes = Array.isArray(product.tailles) ? product.tailles : [];
       if ((colors.length && !colors.includes(selection.color)) ||
@@ -75,12 +74,12 @@ module.exports = async function handler(req, res) {
         throw new Error("Prix invalide pour un article.");
       }
       return {
-        quantity: quantities.get(String(product.id)).quantity,
+        quantity: selection.quantity,
         price_data: {
           currency: "eur",
           unit_amount: amount,
           product_data: { name: (String(product.nom || "Article DinaShop") +
-            " — " + [quantities.get(String(product.id)).color, quantities.get(String(product.id)).size].filter(Boolean).join(" / ")).slice(0, 250) }
+            " — " + [selection.color, selection.size].filter(Boolean).join(" / ")).slice(0, 250) }
         }
       };
     });
