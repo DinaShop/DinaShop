@@ -8,7 +8,7 @@
     *{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#fffaf8;color:#443b39;margin:0;padding:18px}
     .container{max-width:720px;margin:20px auto;background:#fff;padding:24px;border-radius:12px;box-shadow:0 3px 18px #0000000c}
     h1{color:#bd9561;text-align:center;font-family:Georgia,serif}h2,h3{color:#8f705c}
-    input,textarea,button{width:100%;padding:13px;margin:8px 0;border:1px solid #e4d8d1;border-radius:6px;font-size:16px}
+    input,textarea,button,select{width:100%;padding:13px;margin:8px 0;border:1px solid #e4d8d1;border-radius:6px;font-size:16px}
     button{background:#bd9561;color:white;border:0;cursor:pointer;font-weight:bold}
     button.secondary{background:#806e68}button.danger{background:#9c5757}
     .notice{background:#f8eeee;padding:12px;border-radius:6px;font-size:14px;line-height:1.5}
@@ -52,6 +52,16 @@
       <form id="product-form">
         <input id="name" type="text" placeholder="Nom du vêtement" required>
         <input id="price" type="number" placeholder="Prix en euros" min="0" step="0.01" required>
+        <label for="category">Catégorie</label>
+        <select id="category" required>
+          <option value="Robes">Robes</option><option value="Tops">Tops</option>
+          <option value="Pantalons">Pantalons</option><option value="Ensembles">Ensembles</option>
+          <option value="Jupes">Jupes</option><option value="Vestes et blazers">Vestes et blazers</option>
+          <option value="Combinaisons">Combinaisons</option><option value="Pulls">Pulls</option>
+          <option value="Accessoires">Accessoires</option><option value="Autres">Autres</option>
+        </select>
+        <input id="colors" type="text" placeholder="Couleurs disponibles (ex. Noir, Beige, Rose)">
+        <input id="sizes" type="text" placeholder="Tailles disponibles (ex. XS, S, M, L, XL)">
         <textarea id="description" placeholder="Description du vêtement"></textarea>
         <label for="image-file">Photo du vêtement (depuis ton téléphone)</label>
         <input id="image-file" type="file" accept="image/*">
@@ -148,7 +158,7 @@
 
     async function loadProducts() {
       productsBox.textContent = 'Chargement…';
-      const { data, error } = await db.from('produits').select('id,created_at,nom,description,prix,image_url,actif').order('created_at', { ascending: false });
+      const { data, error } = await db.from('produits').select('id,created_at,nom,description,prix,image_url,actif,categorie,couleurs,tailles').order('created_at', { ascending: false });
       if (error) {
         productsBox.textContent = 'Impossible de charger les produits : ' + error.message;
         return;
@@ -170,7 +180,10 @@
         const title = document.createElement('strong');
         title.textContent = product.nom || 'Sans nom';
         const details = document.createElement('p');
-        details.textContent = Number(product.prix).toFixed(2).replace('.', ',') + ' €' + (product.description ? ' — ' + product.description : '');
+        details.textContent = Number(product.prix).toFixed(2).replace('.', ',') + ' € · ' + (product.categorie || 'Autres') +
+          (product.description ? ' — ' + product.description : '') +
+          ' · Couleurs : ' + ((product.couleurs || []).join(', ') || 'Non précisées') +
+          ' · Tailles : ' + ((product.tailles || []).join(', ') || 'Non précisées');
         const state = document.createElement('p');
         state.textContent = product.actif ? 'Visible dans la boutique' : 'Masqué de la boutique';
         const toggle = document.createElement('button');
@@ -254,6 +267,9 @@
       const product = {
         nom: document.getElementById('name').value.trim(),
         prix: Number(document.getElementById('price').value),
+        categorie: document.getElementById('category').value,
+        couleurs: document.getElementById('colors').value.split(',').map(v => v.trim()).filter(Boolean),
+        tailles: document.getElementById('sizes').value.split(',').map(v => v.trim()).filter(Boolean),
         description: document.getElementById('description').value.trim(),
         image_url: imageUrl,
         actif: true
