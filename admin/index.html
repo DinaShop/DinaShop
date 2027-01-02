@@ -203,7 +203,26 @@
             loadProducts();
           }
         });
-        card.append(title, details, state, toggle);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'danger';
+        remove.textContent = 'Supprimer définitivement';
+        remove.addEventListener('click', async () => {
+          const confirmed = window.confirm('Supprimer définitivement « ' + (product.nom || 'ce vêtement') + ' » ? Cette action ne peut pas être annulée.');
+          if (!confirmed) return;
+          remove.disabled = true;
+          remove.textContent = 'Suppression…';
+          const { error: deleteError } = await db.from('produits').delete().eq('id', product.id);
+          if (deleteError) {
+            showMessage('Suppression impossible : ' + deleteError.message);
+            remove.disabled = false;
+            remove.textContent = 'Supprimer définitivement';
+          } else {
+            showMessage('Le vêtement a été supprimé de la base de données.');
+            loadProducts();
+          }
+        });
+        card.append(title, details, state, toggle, remove);
         productsBox.appendChild(card);
       });
     }
